@@ -47,23 +47,30 @@ jobs:
           echo "Downloaded assets:"
           ls -la
 
+      - name: Decode release keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release-keystore.jks
+
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.5
 
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build debug APK
-        run: ./gradlew assembleDebug
+      - name: Build release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew assembleRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: tap-cyprus-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: tap-cyprus-release
+          path: app/build/outputs/apk/release/app-release.apk
 
       - name: Rename APK for release
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/tap-cyprus.apk
+        run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/tap-cyprus.apk
 
       - name: Create or update release
         uses: softprops/action-gh-release@v2
@@ -71,6 +78,6 @@ jobs:
           tag_name: latest
           name: Tap Cyprus - Latest Build
           body: Download tap-cyprus.apk and install on your Android phone
-          files: app/build/outputs/apk/debug/tap-cyprus.apk
+          files: app/build/outputs/apk/release/tap-cyprus.apk
           prerelease: false
           make_latest: true
