@@ -31,6 +31,22 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
+      - name: Download sprite assets
+        run: |
+          mkdir -p app/src/main/assets
+          cd app/src/main/assets
+          curl -sS -o cyprus-widget.png "https://tapcyprus.com/app/cyprus-widget.png"
+          curl -sS -o bend-over-sprite.webp "https://tapcyprus.com/app/bend-over-sprite.webp"
+          curl -sS -o bend-over-side-sprite.webp "https://tapcyprus.com/app/bend-over-side-sprite.webp"
+          curl -sS -o blow-kiss-sprite.webp "https://tapcyprus.com/app/blow-kiss-sprite.webp"
+          curl -sS -o walking-sprite.webp "https://tapcyprus.com/app/walking-sprite.webp"
+          curl -sS -o walking-2-sprite.webp "https://tapcyprus.com/app/walking-2-sprite.webp"
+          curl -sS -o sit-shoe-on-sprite.webp "https://tapcyprus.com/app/sit-shoe-on-sprite.webp"
+          curl -sS -o sit-shoe-2-sprite.webp "https://tapcyprus.com/app/sit-shoe-2-sprite.webp"
+          curl -sS -o pointing-sprite.webp "https://tapcyprus.com/app/pointing-sprite.webp"
+          echo "Downloaded assets:"
+          ls -la
+
       - name: Generate Gradle wrapper
         run: gradle wrapper --gradle-version 8.5
 
