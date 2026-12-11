@@ -234,9 +234,11 @@ public class FloatingService extends Service {
             TextView tv = new TextView(this);
             tv.setText(CATEGORY_ICONS[i] + "\n" + CATEGORY_NAMES[i]);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            tv.setTextColor(0xFFF0E6D6);
+            tv.setTextColor(0xFFFFFFFF);
             tv.setGravity(Gravity.CENTER);
             tv.setLineSpacing(0, 0.9f);
+            // Dark shadow so text is readable on any background
+            tv.setShadowLayer(4f, 1f, 1f, 0xFF000000);
             FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -392,6 +394,15 @@ public class FloatingService extends Service {
                 windowManager.updateViewLayout(floatingView, params);
             } catch (Exception ignored) {}
 
+            // Hide the green online dot during animation
+            onlineDot.setVisibility(View.GONE);
+
+            // Resize the sprite view to fill the scaled-up container
+            FrameLayout.LayoutParams spriteLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
+            spriteLp.width = scaledW;
+            spriteLp.height = scaledH;
+            spriteView.setLayoutParams(spriteLp);
+
             cyprusImage.setVisibility(View.INVISIBLE);
             spriteView.setVisibility(View.VISIBLE);
 
@@ -405,6 +416,15 @@ public class FloatingService extends Service {
                     animPlaying = false;
                     spriteView.setVisibility(View.GONE);
                     cyprusImage.setVisibility(View.VISIBLE);
+
+                    // Restore the green online dot
+                    onlineDot.setVisibility(View.VISIBLE);
+
+                    // Restore sprite view to idle size
+                    FrameLayout.LayoutParams restoreLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
+                    restoreLp.width = dpToPx(120);
+                    restoreLp.height = dpToPx(200);
+                    spriteView.setLayoutParams(restoreLp);
 
                     // Scale back down to idle size
                     int restoreOffsetX = (params.width - dpToPx(140)) / 2;
