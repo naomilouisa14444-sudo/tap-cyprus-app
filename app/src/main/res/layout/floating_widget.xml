@@ -1,41 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/floating_root"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:clipChildren="false"
-    android:clipToPadding="false">
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
 
     <!-- The wheel menu buttons are added programmatically -->
     <FrameLayout
         android:id="@+id/wheel_container"
-        android:layout_width="420dp"
-        android:layout_height="420dp"
-        android:layout_gravity="center"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
         android:visibility="gone" />
 
     <!-- Cyprus character image -->
     <FrameLayout
         android:id="@+id/cyprus_container"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:clipChildren="false"
-        android:clipToPadding="false">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
         <ImageView
             android:id="@+id/cyprus_image"
-            android:layout_width="120dp"
-            android:layout_height="200dp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:scaleType="fitCenter"
             android:contentDescription="Cyprus" />
 
         <!-- Sprite animation overlay -->
         <ImageView
             android:id="@+id/sprite_view"
-            android:layout_width="120dp"
-            android:layout_height="200dp"
-            android:scaleType="matrix"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
             android:visibility="gone"
             android:contentDescription="Animation" />
 
