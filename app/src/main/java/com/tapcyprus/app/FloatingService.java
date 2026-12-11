@@ -66,21 +66,22 @@ public class FloatingService extends Service {
         {},  // Spicy (locked)
         {},  // Pillow Talk (locked)
         {},  // Chat (locked)
+        {},  // Sleep (dismiss)
     };
 
     private static final String[] CATEGORY_NAMES = {
         "Bend", "Kiss", "Walk", "Sit", "Point",
-        "Sweet Talk", "Spicy", "Pillow Talk", "Chat"
+        "Sweet Talk", "Spicy", "Pillow Talk", "Chat", "Sleep"
     };
 
     private static final String[] CATEGORY_ICONS = {
         "🍑", "💋", "🚶", "👠", "👉",
-        "💙", "🌶️", "🔥", "💬"
+        "💙", "🌶️", "🔥", "💬", "🛏️"
     };
 
     private static final boolean[] CATEGORY_LOCKED = {
         false, false, false, false, false,
-        false, true, true, true
+        false, true, true, true, false
     };
 
     // Frame counts for each sprite sheet
@@ -201,35 +202,41 @@ public class FloatingService extends Service {
 
     private void buildWheelMenu() {
         wheelButtons = new View[CATEGORY_NAMES.length];
-        float arcStart = -90f;
-        float arcEnd = 90f;
-        float radius = dpToPx(100);
-        int btnSize = dpToPx(48);
+        float arcStart = -100f;
+        float arcEnd = 100f;
+        float radius = dpToPx(140);
+        int btnSize = dpToPx(64);
         int count = CATEGORY_NAMES.length;
 
         for (int i = 0; i < count; i++) {
             final int idx = i;
             float angle = arcStart + (arcEnd - arcStart) * ((float) i / (count - 1));
             double rad = Math.toRadians(angle);
-            float bx = (float) (-Math.cos(rad) * radius) + dpToPx(130);
-            float by = (float) (Math.sin(rad) * radius) + dpToPx(130);
+            float bx = (float) (-Math.cos(rad) * radius) + dpToPx(180);
+            float by = (float) (Math.sin(rad) * radius) + dpToPx(180);
 
             FrameLayout btn = new FrameLayout(this);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(btnSize, btnSize);
             lp.leftMargin = (int) bx;
             lp.topMargin = (int) by;
             btn.setLayoutParams(lp);
-            btn.setBackground(getDrawable(
-                CATEGORY_LOCKED[i] ? R.drawable.wheel_button_locked : R.drawable.wheel_button_free
-            ));
 
-            // Icon + label as a text view
+            // Sleep button gets a special purple/blue background
+            if (i == 9) {
+                btn.setBackground(getDrawable(R.drawable.wheel_button_sleep));
+            } else {
+                btn.setBackground(getDrawable(
+                    CATEGORY_LOCKED[i] ? R.drawable.wheel_button_locked : R.drawable.wheel_button_free
+                ));
+            }
+
+            // Icon + label as a text view — bigger text for readability
             TextView tv = new TextView(this);
             tv.setText(CATEGORY_ICONS[i] + "\n" + CATEGORY_NAMES[i]);
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tv.setTextColor(0xFFF0E6D6);
             tv.setGravity(Gravity.CENTER);
-            tv.setLineSpacing(0, 0.85f);
+            tv.setLineSpacing(0, 0.9f);
             FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -240,10 +247,10 @@ public class FloatingService extends Service {
             if (CATEGORY_LOCKED[i]) {
                 TextView lock = new TextView(this);
                 lock.setText("🔒");
-                lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 7);
+                lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
                 lock.setGravity(Gravity.CENTER);
                 FrameLayout.LayoutParams lockLp = new FrameLayout.LayoutParams(
-                    dpToPx(16), dpToPx(16)
+                    dpToPx(18), dpToPx(18)
                 );
                 lockLp.gravity = Gravity.TOP | Gravity.END;
                 lock.setBackground(getDrawable(R.drawable.lock_badge));
@@ -264,10 +271,11 @@ public class FloatingService extends Service {
         if (menuOpen || animPlaying) return;
         menuOpen = true;
 
-        // Expand the floating view to accommodate the menu
-        params.width = dpToPx(300);
-        params.height = dpToPx(300);
-        params.x = params.x - dpToPx(80);
+        // Expand the floating view to accommodate the bigger menu
+        params.width = dpToPx(420);
+        params.height = dpToPx(420);
+        params.x = params.x - dpToPx(140);
+        params.y = params.y - dpToPx(100);
         try {
             windowManager.updateViewLayout(floatingView, params);
         } catch (Exception ignored) {}
@@ -301,10 +309,11 @@ public class FloatingService extends Service {
 
         handler.postDelayed(() -> {
             wheelContainer.setVisibility(View.GONE);
-            // Shrink back
+            // Shrink back to idle size
             params.width = dpToPx(140);
             params.height = dpToPx(220);
-            params.x = params.x + dpToPx(80);
+            params.x = params.x + dpToPx(140);
+            params.y = params.y + dpToPx(100);
             try {
                 windowManager.updateViewLayout(floatingView, params);
             } catch (Exception ignored) {}
@@ -313,6 +322,13 @@ public class FloatingService extends Service {
 
     private void onWheelButtonClick(int categoryIdx) {
         closeMenu();
+
+        // Sleep button — pop her to bed
+        if (categoryIdx == 9) {
+            Toast.makeText(this, "Good night, handsome 💋", Toast.LENGTH_SHORT).show();
+            handler.postDelayed(() -> stopSelf(), 500);
+            return;
+        }
 
         if (CATEGORY_LOCKED[categoryIdx]) {
             if (categoryIdx == 8) {
@@ -362,10 +378,25 @@ public class FloatingService extends Service {
             Bitmap sheet = BitmapFactory.decodeStream(is);
             is.close();
 
+            // Scale up the floating view for the animation (1.8x bigger)
+            int scaledW = dpToPx(252);  // 140 * 1.8
+            int scaledH = dpToPx(396);  // 220 * 1.8
+            int offsetX = (scaledW - dpToPx(140)) / 2;
+            int offsetY = (scaledH - dpToPx(220)) / 2;
+
+            params.width = scaledW;
+            params.height = scaledH;
+            params.x = params.x - offsetX;
+            params.y = params.y - offsetY;
+            try {
+                windowManager.updateViewLayout(floatingView, params);
+            } catch (Exception ignored) {}
+
             cyprusImage.setVisibility(View.INVISIBLE);
             spriteView.setVisibility(View.VISIBLE);
 
-            int displayH = cyprusImage.getHeight() > 0 ? cyprusImage.getHeight() : dpToPx(200);
+            // Use the scaled-up size for animation display
+            int displayH = scaledH;
             float scale = (float) displayH / FRAME_H;
             int displayW = (int) (FRAME_W * scale);
 
@@ -374,6 +405,17 @@ public class FloatingService extends Service {
                     animPlaying = false;
                     spriteView.setVisibility(View.GONE);
                     cyprusImage.setVisibility(View.VISIBLE);
+
+                    // Scale back down to idle size
+                    int restoreOffsetX = (params.width - dpToPx(140)) / 2;
+                    int restoreOffsetY = (params.height - dpToPx(220)) / 2;
+                    params.width = dpToPx(140);
+                    params.height = dpToPx(220);
+                    params.x = params.x + restoreOffsetX;
+                    params.y = params.y + restoreOffsetY;
+                    try {
+                        windowManager.updateViewLayout(floatingView, params);
+                    } catch (Exception ignored) {}
                 });
 
         } catch (IOException e) {
