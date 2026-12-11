@@ -39,10 +39,8 @@ public class SpriteAnimator {
         stop();
         running = true;
 
-        // Set the view size
-        view.getLayoutParams().width = displayW;
-        view.getLayoutParams().height = displayH;
-        view.requestLayout();
+        // Don't override layout params — the view is match_parent
+        // and fitCenter handles scaling the bitmap to fill the view.
 
         final long frameDelay = 1000L / fps;
         final int[] frame = {0};
