@@ -89,12 +89,12 @@ public class FloatingService extends Service {
 
     private static final String[] CATEGORY_NAMES = {
         "Bend", "Kiss", "Walk", "Sit", "Point",
-        "Sweet Talk", "Spicy", "Pillow Talk", "Chat", "Sleep"
+        "Sweet Talk", "", "", "", "Sleep"
     };
 
     private static final String[] CATEGORY_ICONS = {
-        "🍑", "💋", "🚶", "👠", "👉",
-        "💙", "🌶️", "🔥", "💬", "🛏️"
+        "✨", "💋", "🚶", "👠", "👉",
+        "💙", "🔒", "🔒", "🔒", "🛏️"
     };
 
     private static final boolean[] CATEGORY_LOCKED = {
@@ -196,7 +196,7 @@ public class FloatingService extends Service {
             if (i == 9) { btn.setBackground(getDrawable(R.drawable.wheel_button_sleep)); }
             else { btn.setBackground(getDrawable(CATEGORY_LOCKED[i] ? R.drawable.wheel_button_locked : R.drawable.wheel_button_free)); }
             TextView tv = new TextView(this);
-            tv.setText(CATEGORY_ICONS[i] + "\n" + CATEGORY_NAMES[i]);
+            tv.setText(CATEGORY_ICONS[i] + (CATEGORY_NAMES[i].isEmpty() ? "" : "\n" + CATEGORY_NAMES[i]));
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tv.setTextColor(0xFFFFFFFF);
             tv.setGravity(Gravity.CENTER);
