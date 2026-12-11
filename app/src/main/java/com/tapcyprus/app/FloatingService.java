@@ -313,6 +313,8 @@ public class FloatingService extends Service {
 
         handler.postDelayed(() -> {
             wheelContainer.setVisibility(View.GONE);
+            // Don't shrink if an animation is about to play — it needs the big window
+            if (animPlaying) return;
             // Shrink back to idle size
             params.width = dpToPx(140);
             params.height = dpToPx(220);
@@ -404,9 +406,8 @@ public class FloatingService extends Service {
             cyprusImage.setVisibility(View.GONE);
             spriteView.setVisibility(View.VISIBLE);
 
-            // The SpriteAnimator will set spriteView's layout params AND create
-            // scaled bitmaps at these pixel dimensions. Pass the full window size
-            // so it fills the entire view.
+            // The SpriteAnimator will create scaled bitmaps at these pixel dimensions.
+            // The view is match_parent with fitCenter, so it fills the window.
             spriteAnimator.play(sheet, frameCount, cols, rows, FRAME_W, FRAME_H,
                 scaledW, scaledH, FPS, () -> {
                     animPlaying = false;
