@@ -20,13 +20,22 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.Typeface;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
+
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Random;
 
 public class FloatingService extends Service {
 
@@ -45,8 +54,16 @@ public class FloatingService extends Service {
 
     private boolean menuOpen = false;
     private boolean animPlaying = false;
+    private boolean chatOpen = false;
     private SpriteAnimator spriteAnimator;
     private Handler handler;
+
+    // Chat panel
+    private View chatView;
+    private WindowManager.LayoutParams chatParams;
+    private LinearLayout chatMessages;
+    private ScrollView chatScroll;
+    private Random random = new Random();
 
     // Drag tracking
     private int initialX, initialY;
@@ -85,109 +102,69 @@ public class FloatingService extends Service {
         false, true, true, true, false
     };
 
-    // Frame counts for each sprite sheet
     private static final int[] FRAME_COUNTS = {31, 31, 26, 26, 26, 31, 27, 26};
     private static final int[] COL_COUNTS =   { 6,  6,  6,  6,  6,  6,  6,  6};
     private static final int[] ROW_COUNTS =   { 6,  6,  5,  5,  5,  6,  5,  5};
 
-    // All sprite sheets use 225x400 frame size
     private static final int FRAME_W = 225;
     private static final int FRAME_H = 400;
     private static final int FPS = 10;
 
     private int[] categoryIndex = new int[CATEGORY_CLIPS.length];
-
     private View[] wheelButtons;
 
     @Override
-    public IBinder onBind(Intent intent) {
-        return null;
-    }
+    public IBinder onBind(Intent intent) { return null; }
 
     @Override
     public void onCreate() {
         super.onCreate();
         handler = new Handler(Looper.getMainLooper());
-
         createNotificationChannel();
         startForeground(NOTIFICATION_ID, buildNotification());
-
         windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
-
         DisplayMetrics dm = getResources().getDisplayMetrics();
         screenWidth = dm.widthPixels;
         screenHeight = dm.heightPixels;
-
         int layoutType = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-
         params = new WindowManager.LayoutParams(
-            dpToPx(140),
-            dpToPx(220),
-            layoutType,
+            dpToPx(140), dpToPx(220), layoutType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         );
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = screenWidth - dpToPx(160);
         params.y = screenHeight - dpToPx(300);
-
         floatingView = LayoutInflater.from(this).inflate(R.layout.floating_widget, null);
-
         cyprusImage = floatingView.findViewById(R.id.cyprus_image);
         spriteView = floatingView.findViewById(R.id.sprite_view);
         wheelContainer = floatingView.findViewById(R.id.wheel_container);
         cyprusContainer = floatingView.findViewById(R.id.cyprus_container);
         onlineDot = floatingView.findViewById(R.id.online_dot);
-
-        // Load standing image from assets
         loadCyprusImage();
-
-        // Set up sprite animator
         spriteAnimator = new SpriteAnimator(spriteView, handler);
-
-        // Build the wheel menu buttons
         buildWheelMenu();
-
-        // Touch listener for drag + tap
-        floatingView.setOnTouchListener(new View.OnTouchListener() {
-            @Override
-            public boolean onTouch(View v, MotionEvent event) {
-                switch (event.getAction()) {
-                    case MotionEvent.ACTION_DOWN:
-                        initialX = params.x;
-                        initialY = params.y;
-                        initialTouchX = event.getRawX();
-                        initialTouchY = event.getRawY();
-                        moved = false;
-                        return true;
-
-                    case MotionEvent.ACTION_MOVE:
-                        float dx = event.getRawX() - initialTouchX;
-                        float dy = event.getRawY() - initialTouchY;
-                        if (Math.abs(dx) > 10 || Math.abs(dy) > 10) {
-                            moved = true;
-                        }
-                        params.x = initialX + (int) dx;
-                        params.y = initialY + (int) dy;
-                        try {
-                            windowManager.updateViewLayout(floatingView, params);
-                        } catch (Exception ignored) {}
-                        return true;
-
-                    case MotionEvent.ACTION_UP:
-                        if (!moved && !animPlaying) {
-                            if (menuOpen) {
-                                closeMenu();
-                            } else {
-                                openMenu();
-                            }
-                        }
-                        return true;
-                }
-                return false;
+        floatingView.setOnTouchListener((v, event) -> {
+            switch (event.getAction()) {
+                case MotionEvent.ACTION_DOWN:
+                    initialX = params.x; initialY = params.y;
+                    initialTouchX = event.getRawX(); initialTouchY = event.getRawY();
+                    moved = false; return true;
+                case MotionEvent.ACTION_MOVE:
+                    float dx = event.getRawX() - initialTouchX;
+                    float dy = event.getRawY() - initialTouchY;
+                    if (Math.abs(dx) > 10 || Math.abs(dy) > 10) moved = true;
+                    params.x = initialX + (int) dx; params.y = initialY + (int) dy;
+                    try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!moved && !animPlaying) {
+                        if (menuOpen) closeMenu(); else openMenu();
+                    }
+                    return true;
             }
+            return false;
         });
-
         windowManager.addView(floatingView, params);
     }
 
@@ -197,75 +174,46 @@ public class FloatingService extends Service {
             Bitmap bmp = BitmapFactory.decodeStream(is);
             is.close();
             cyprusImage.setImageBitmap(bmp);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        } catch (IOException e) { e.printStackTrace(); }
     }
 
     private void buildWheelMenu() {
         wheelButtons = new View[CATEGORY_NAMES.length];
-        float arcStart = -100f;
-        float arcEnd = 100f;
+        float arcStart = -100f, arcEnd = 100f;
         float radius = dpToPx(140);
         int btnSize = dpToPx(64);
         int count = CATEGORY_NAMES.length;
-
         for (int i = 0; i < count; i++) {
             final int idx = i;
             float angle = arcStart + (arcEnd - arcStart) * ((float) i / (count - 1));
             double rad = Math.toRadians(angle);
             float bx = (float) (-Math.cos(rad) * radius) + dpToPx(180);
             float by = (float) (Math.sin(rad) * radius) + dpToPx(180);
-
             FrameLayout btn = new FrameLayout(this);
             FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(btnSize, btnSize);
-            lp.leftMargin = (int) bx;
-            lp.topMargin = (int) by;
+            lp.leftMargin = (int) bx; lp.topMargin = (int) by;
             btn.setLayoutParams(lp);
-
-            // Sleep button gets a special purple/blue background
-            if (i == 9) {
-                btn.setBackground(getDrawable(R.drawable.wheel_button_sleep));
-            } else {
-                btn.setBackground(getDrawable(
-                    CATEGORY_LOCKED[i] ? R.drawable.wheel_button_locked : R.drawable.wheel_button_free
-                ));
-            }
-
-            // Icon + label as a text view — bigger text for readability
+            if (i == 9) { btn.setBackground(getDrawable(R.drawable.wheel_button_sleep)); }
+            else { btn.setBackground(getDrawable(CATEGORY_LOCKED[i] ? R.drawable.wheel_button_locked : R.drawable.wheel_button_free)); }
             TextView tv = new TextView(this);
             tv.setText(CATEGORY_ICONS[i] + "\n" + CATEGORY_NAMES[i]);
             tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
             tv.setTextColor(0xFFFFFFFF);
             tv.setGravity(Gravity.CENTER);
             tv.setLineSpacing(0, 0.9f);
-            // Dark shadow so text is readable on any background
             tv.setShadowLayer(4f, 1f, 1f, 0xFF000000);
-            FrameLayout.LayoutParams tvLp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            );
-            btn.addView(tv, tvLp);
-
-            // Lock badge for locked buttons
+            btn.addView(tv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             if (CATEGORY_LOCKED[i]) {
                 TextView lock = new TextView(this);
-                lock.setText("🔒");
-                lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+                lock.setText("🔒"); lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
                 lock.setGravity(Gravity.CENTER);
-                FrameLayout.LayoutParams lockLp = new FrameLayout.LayoutParams(
-                    dpToPx(18), dpToPx(18)
-                );
+                FrameLayout.LayoutParams lockLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
                 lockLp.gravity = Gravity.TOP | Gravity.END;
                 lock.setBackground(getDrawable(R.drawable.lock_badge));
                 btn.addView(lock, lockLp);
             }
-
             btn.setOnClickListener(v -> onWheelButtonClick(idx));
-            btn.setAlpha(0f);
-            btn.setScaleX(0f);
-            btn.setScaleY(0f);
-
+            btn.setAlpha(0f); btn.setScaleX(0f); btn.setScaleY(0f);
             wheelContainer.addView(btn);
             wheelButtons[i] = btn;
         }
@@ -274,208 +222,273 @@ public class FloatingService extends Service {
     private void openMenu() {
         if (menuOpen || animPlaying) return;
         menuOpen = true;
-
-        // Expand the floating view to accommodate the bigger menu
-        params.width = dpToPx(420);
-        params.height = dpToPx(420);
-        params.x = params.x - dpToPx(140);
-        params.y = params.y - dpToPx(100);
-        try {
-            windowManager.updateViewLayout(floatingView, params);
-        } catch (Exception ignored) {}
-
+        params.width = dpToPx(420); params.height = dpToPx(420);
+        params.x = params.x - dpToPx(140); params.y = params.y - dpToPx(100);
+        try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
         wheelContainer.setVisibility(View.VISIBLE);
         for (int i = 0; i < wheelButtons.length; i++) {
-            View btn = wheelButtons[i];
-            btn.animate()
-                .alpha(1f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setStartDelay(i * 40L)
-                .setDuration(200)
-                .start();
+            wheelButtons[i].animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(i * 40L).setDuration(200).start();
         }
     }
 
     private void closeMenu() {
         if (!menuOpen) return;
         menuOpen = false;
-
         for (int i = 0; i < wheelButtons.length; i++) {
-            View btn = wheelButtons[i];
-            btn.animate()
-                .alpha(0f)
-                .scaleX(0f)
-                .scaleY(0f)
-                .setDuration(150)
-                .start();
+            wheelButtons[i].animate().alpha(0f).scaleX(0f).scaleY(0f).setDuration(150).start();
         }
-
         handler.postDelayed(() -> {
             wheelContainer.setVisibility(View.GONE);
-            // Don't shrink if an animation is about to play — it needs the big window
             if (animPlaying) return;
-            // Shrink back to idle size
-            params.width = dpToPx(140);
-            params.height = dpToPx(220);
-            params.x = params.x + dpToPx(140);
-            params.y = params.y + dpToPx(100);
-            try {
-                windowManager.updateViewLayout(floatingView, params);
-            } catch (Exception ignored) {}
+            params.width = dpToPx(140); params.height = dpToPx(220);
+            params.x = params.x + dpToPx(140); params.y = params.y + dpToPx(100);
+            try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
         }, 200);
     }
 
     private void onWheelButtonClick(int categoryIdx) {
         closeMenu();
-
-        // Sleep button — pop her to bed
         if (categoryIdx == 9) {
             Toast.makeText(this, "Good night, handsome 💋", Toast.LENGTH_SHORT).show();
             handler.postDelayed(() -> stopSelf(), 500);
             return;
         }
-
         if (CATEGORY_LOCKED[categoryIdx]) {
-            if (categoryIdx == 8) {
-                // Chat button — could open a web view
-                Toast.makeText(this, "Chat coming soon!", Toast.LENGTH_SHORT).show();
-            } else {
-                Toast.makeText(this, "Unlock for $7/mo", Toast.LENGTH_SHORT).show();
-            }
+            if (categoryIdx == 8) { openChat(); }
+            else { Toast.makeText(this, "Subscribe to unlock 🔓", Toast.LENGTH_SHORT).show(); }
             return;
         }
-
         String[] clips = CATEGORY_CLIPS[categoryIdx];
-        if (clips.length == 0) {
-            Toast.makeText(this, "Coming soon!", Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        // Cycle through clips
+        if (clips.length == 0) { Toast.makeText(this, "Coming soon!", Toast.LENGTH_SHORT).show(); return; }
         int clipIdx = categoryIndex[categoryIdx] % clips.length;
         categoryIndex[categoryIdx]++;
         String spriteFile = clips[clipIdx];
-
-        // Find the frame config for this sprite
-        int frameCount = 26;
-        int cols = 6;
-        int rows = 5;
-
-        // Map sprite file to config
-        if (spriteFile.contains("bend-over-side")) { frameCount = 31; cols = 6; rows = 6; }
-        else if (spriteFile.contains("bend-over")) { frameCount = 31; cols = 6; rows = 6; }
-        else if (spriteFile.contains("walking-2")) { frameCount = 26; cols = 6; rows = 5; }
-        else if (spriteFile.contains("walking")) { frameCount = 26; cols = 6; rows = 5; }
-        else if (spriteFile.contains("blow-kiss")) { frameCount = 26; cols = 6; rows = 5; }
-        else if (spriteFile.contains("sit-shoe-2")) { frameCount = 27; cols = 6; rows = 5; }
-        else if (spriteFile.contains("sit-shoe-on")) { frameCount = 31; cols = 6; rows = 6; }
-        else if (spriteFile.contains("pointing")) { frameCount = 26; cols = 6; rows = 5; }
-
+        int frameCount = 26, cols = 6, rows = 5;
+        if (spriteFile.contains("bend-over-side")) { frameCount = 31; rows = 6; }
+        else if (spriteFile.contains("bend-over")) { frameCount = 31; rows = 6; }
+        else if (spriteFile.contains("sit-shoe-2")) { frameCount = 27; }
+        else if (spriteFile.contains("sit-shoe-on")) { frameCount = 31; rows = 6; }
         playAnimation(spriteFile, frameCount, cols, rows);
     }
 
     private void playAnimation(String assetFile, int frameCount, int cols, int rows) {
         if (animPlaying) return;
         animPlaying = true;
-
         try {
             InputStream is = getAssets().open(assetFile);
             Bitmap sheet = BitmapFactory.decodeStream(is);
             is.close();
-
-            // Scale up the floating view for the animation (big enough to see her full body)
-            // Frame aspect ratio is 225:400 = 0.5625, so width = height * 0.5625
             int scaledH = dpToPx(400);
             int scaledW = (int) (scaledH * ((float) FRAME_W / FRAME_H));
             int offsetX = (scaledW - dpToPx(140)) / 2;
             int offsetY = (scaledH - dpToPx(220)) / 2;
-
-            params.width = scaledW;
-            params.height = scaledH;
-            params.x = params.x - offsetX;
-            params.y = params.y - offsetY;
-            try {
-                windowManager.updateViewLayout(floatingView, params);
-            } catch (Exception ignored) {}
-
-            // Hide the green online dot during animation
+            params.width = scaledW; params.height = scaledH;
+            params.x = params.x - offsetX; params.y = params.y - offsetY;
+            try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
             onlineDot.setVisibility(View.GONE);
-
-            // GONE not INVISIBLE — so cyprusImage doesn't take up layout space
             cyprusImage.setVisibility(View.GONE);
             spriteView.setVisibility(View.VISIBLE);
-
-            // The SpriteAnimator will create scaled bitmaps at these pixel dimensions.
-            // The view is match_parent with fitCenter, so it fills the window.
             spriteAnimator.play(sheet, frameCount, cols, rows, FRAME_W, FRAME_H,
                 scaledW, scaledH, FPS, () -> {
                     animPlaying = false;
                     spriteView.setVisibility(View.GONE);
                     cyprusImage.setVisibility(View.VISIBLE);
-
-                    // Restore the green online dot
                     onlineDot.setVisibility(View.VISIBLE);
-
-                    // Scale back down to idle size
-                    int restoreOffsetX = (params.width - dpToPx(140)) / 2;
-                    int restoreOffsetY = (params.height - dpToPx(220)) / 2;
-                    params.width = dpToPx(140);
-                    params.height = dpToPx(220);
-                    params.x = params.x + restoreOffsetX;
-                    params.y = params.y + restoreOffsetY;
-                    try {
-                        windowManager.updateViewLayout(floatingView, params);
-                    } catch (Exception ignored) {}
+                    int rx = (params.width - dpToPx(140)) / 2;
+                    int ry = (params.height - dpToPx(220)) / 2;
+                    params.width = dpToPx(140); params.height = dpToPx(220);
+                    params.x = params.x + rx; params.y = params.y + ry;
+                    try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
                 });
-
-        } catch (IOException e) {
-            animPlaying = false;
-            e.printStackTrace();
-        }
+        } catch (IOException e) { animPlaying = false; e.printStackTrace(); }
     }
 
-    private void createNotificationChannel() {
-        NotificationChannel channel = new NotificationChannel(
-            CHANNEL_ID,
-            getString(R.string.notification_channel_name),
-            NotificationManager.IMPORTANCE_LOW
+    // ===================== CHAT PANEL =====================
+
+    private void openChat() {
+        if (chatOpen) return;
+        chatOpen = true;
+        int chatW = (int) (screenWidth * 0.85);
+        int chatH = (int) (screenHeight * 0.55);
+        chatParams = new WindowManager.LayoutParams(
+            chatW, chatH, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
         );
+        chatParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+        chatParams.y = dpToPx(60);
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(0xF00A0708);
+        panelBg.setCornerRadius(dpToPx(20));
+        panelBg.setStroke(dpToPx(1), 0xFF7A2038);
+        panel.setBackground(panelBg);
+        panel.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView titleTv = new TextView(this);
+        titleTv.setText("💋  Chat with Cyprus");
+        titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        titleTv.setTextColor(0xFFC9A84C);
+        titleTv.setTypeface(null, Typeface.BOLD);
+        header.addView(titleTv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("✕");
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        closeBtn.setTextColor(0xFF9A8D82);
+        closeBtn.setPadding(dpToPx(12), dpToPx(4), dpToPx(4), dpToPx(4));
+        closeBtn.setOnClickListener(v -> closeChat());
+        header.addView(closeBtn);
+        panel.addView(header);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF1A1214);
+        LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(1));
+        divLp.topMargin = dpToPx(8); divLp.bottomMargin = dpToPx(8);
+        panel.addView(divider, divLp);
+
+        chatScroll = new ScrollView(this);
+        chatMessages = new LinearLayout(this);
+        chatMessages.setOrientation(LinearLayout.VERTICAL);
+        chatMessages.setPadding(0, dpToPx(4), 0, dpToPx(4));
+        chatScroll.addView(chatMessages);
+        panel.addView(chatScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        addCyprusMessage("Hey handsome 💋 What's on your mind?");
+
+        LinearLayout inputRow = new LinearLayout(this);
+        inputRow.setOrientation(LinearLayout.HORIZONTAL);
+        inputRow.setGravity(Gravity.CENTER_VERTICAL);
+        inputRow.setPadding(0, dpToPx(8), 0, 0);
+
+        EditText input = new EditText(this);
+        input.setHint("Type a message...");
+        input.setHintTextColor(0xFF9A8D82);
+        input.setTextColor(0xFFE8DDD0);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        input.setImeOptions(EditorInfo.IME_ACTION_SEND);
+        input.setMaxLines(2);
+        GradientDrawable inputBg = new GradientDrawable();
+        inputBg.setColor(0xFF141011); inputBg.setCornerRadius(dpToPx(12));
+        input.setBackground(inputBg);
+        input.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        inputLp.rightMargin = dpToPx(8);
+        inputRow.addView(input, inputLp);
+
+        TextView sendBtn = new TextView(this);
+        sendBtn.setText("➤");
+        sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        sendBtn.setTextColor(0xFFC9A84C);
+        sendBtn.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
+        GradientDrawable sendBg = new GradientDrawable();
+        sendBg.setColor(0xFF7A2038); sendBg.setCornerRadius(dpToPx(10));
+        sendBtn.setBackground(sendBg);
+        sendBtn.setOnClickListener(v -> {
+            String msg = input.getText().toString().trim();
+            if (!msg.isEmpty()) {
+                addUserMessage(msg);
+                input.setText("");
+                handler.postDelayed(() -> addCyprusMessage(getCyprusResponse(msg)), 1000 + random.nextInt(1500));
+            }
+        });
+        inputRow.addView(sendBtn);
+        input.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEND) { sendBtn.performClick(); return true; }
+            return false;
+        });
+        panel.addView(inputRow);
+        chatView = panel;
+        windowManager.addView(chatView, chatParams);
+    }
+
+    private void closeChat() {
+        if (!chatOpen) return;
+        chatOpen = false;
+        try { windowManager.removeView(chatView); } catch (Exception ignored) {}
+        chatView = null;
+    }
+
+    private void addCyprusMessage(String text) {
+        LinearLayout bubble = new LinearLayout(this);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF1A1214);
+        bg.setCornerRadii(new float[]{dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(4),dpToPx(4)});
+        bubble.setBackground(bg);
+        bubble.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        TextView tv = new TextView(this);
+        tv.setText(text); tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); tv.setTextColor(0xFFE8DDD0);
+        bubble.addView(tv);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.START; lp.bottomMargin = dpToPx(6); lp.rightMargin = dpToPx(60);
+        bubble.setLayoutParams(lp);
+        chatMessages.addView(bubble);
+        chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void addUserMessage(String text) {
+        LinearLayout bubble = new LinearLayout(this);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF7A2038);
+        bg.setCornerRadii(new float[]{dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(4),dpToPx(4),dpToPx(14),dpToPx(14)});
+        bubble.setBackground(bg);
+        bubble.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
+        TextView tv = new TextView(this);
+        tv.setText(text); tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); tv.setTextColor(0xFFF0E6D6);
+        bubble.addView(tv);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.END; lp.bottomMargin = dpToPx(6); lp.leftMargin = dpToPx(60);
+        bubble.setLayoutParams(lp);
+        chatMessages.addView(bubble);
+        chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private String getCyprusResponse(String userMsg) {
+        String[] responses = {
+            "Mmm, I like that 💋", "You always know what to say, babe 😘",
+            "Tell me more, handsome... I'm all yours right now 💕",
+            "You're making me blush 🥰", "I was just thinking about you 💋",
+            "Come closer... I want to show you something special 😏",
+            "You're my favourite, you know that? 💕",
+            "I love our little chats 💋 They make my day",
+            "Ooh, that's interesting... tell me more 😘",
+            "You're so sweet to me 🥰 I love it"
+        };
+        return responses[random.nextInt(responses.length)];
+    }
+
+    // ===================== END CHAT PANEL =====================
+
+    private void createNotificationChannel() {
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
         channel.setShowBadge(false);
-        NotificationManager nm = getSystemService(NotificationManager.class);
-        nm.createNotificationChannel(channel);
+        getSystemService(NotificationManager.class).createNotificationChannel(channel);
     }
 
     private Notification buildNotification() {
         Intent intent = new Intent(this, MainActivity.class);
-        PendingIntent pi = PendingIntent.getActivity(this, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
+        PendingIntent pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         return new Notification.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(R.string.notification_text))
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentIntent(pi)
-            .setOngoing(true)
-            .build();
+            .setContentTitle(getString(R.string.app_name)).setContentText(getString(R.string.notification_text))
+            .setSmallIcon(android.R.drawable.ic_dialog_info).setContentIntent(pi).setOngoing(true).build();
     }
 
     private int dpToPx(int dp) {
-        return (int) TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics()
-        );
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, dp, getResources().getDisplayMetrics());
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        if (floatingView != null) {
-            try {
-                windowManager.removeView(floatingView);
-            } catch (Exception ignored) {}
-        }
-        if (spriteAnimator != null) {
-            spriteAnimator.stop();
-        }
+        if (chatView != null) { try { windowManager.removeView(chatView); } catch (Exception ignored) {} }
+        if (floatingView != null) { try { windowManager.removeView(floatingView); } catch (Exception ignored) {} }
+        if (spriteAnimator != null) { spriteAnimator.stop(); }
     }
 }
