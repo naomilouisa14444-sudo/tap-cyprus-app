@@ -382,9 +382,10 @@ public class FloatingService extends Service {
             Bitmap sheet = BitmapFactory.decodeStream(is);
             is.close();
 
-            // Scale up the floating view for the animation (1.8x bigger)
-            int scaledW = dpToPx(252);  // 140 * 1.8
-            int scaledH = dpToPx(396);  // 220 * 1.8
+            // Scale up the floating view for the animation (big enough to see her full body)
+            // Frame aspect ratio is 225:400 = 0.5625, so width = height * 0.5625
+            int scaledH = dpToPx(400);
+            int scaledW = (int) (scaledH * ((float) FRAME_W / FRAME_H));
             int offsetX = (scaledW - dpToPx(140)) / 2;
             int offsetY = (scaledH - dpToPx(220)) / 2;
 
@@ -399,48 +400,21 @@ public class FloatingService extends Service {
             // Hide the green online dot during animation
             onlineDot.setVisibility(View.GONE);
 
-            // Resize the cyprus container to match the scaled-up size
-            FrameLayout.LayoutParams containerLp = (FrameLayout.LayoutParams) cyprusContainer.getLayoutParams();
-            containerLp.width = scaledW;
-            containerLp.height = scaledH;
-            cyprusContainer.setLayoutParams(containerLp);
-
-            // Resize the sprite view to fill the scaled-up container
-            FrameLayout.LayoutParams spriteLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
-            spriteLp.width = scaledW;
-            spriteLp.height = scaledH;
-            spriteView.setLayoutParams(spriteLp);
-            spriteView.setScaleType(ImageView.ScaleType.FIT_CENTER);
-
-            cyprusImage.setVisibility(View.INVISIBLE);
+            // GONE not INVISIBLE — so cyprusImage doesn't take up layout space
+            cyprusImage.setVisibility(View.GONE);
             spriteView.setVisibility(View.VISIBLE);
 
-            // Use the scaled-up size for animation display
-            int displayH = scaledH;
-            float scale = (float) displayH / FRAME_H;
-            int displayW = (int) (FRAME_W * scale);
-
+            // The SpriteAnimator will set spriteView's layout params AND create
+            // scaled bitmaps at these pixel dimensions. Pass the full window size
+            // so it fills the entire view.
             spriteAnimator.play(sheet, frameCount, cols, rows, FRAME_W, FRAME_H,
-                displayW, displayH, FPS, () -> {
+                scaledW, scaledH, FPS, () -> {
                     animPlaying = false;
                     spriteView.setVisibility(View.GONE);
                     cyprusImage.setVisibility(View.VISIBLE);
 
                     // Restore the green online dot
                     onlineDot.setVisibility(View.VISIBLE);
-
-                    // Restore container to wrap_content
-                    FrameLayout.LayoutParams restoreContainerLp = (FrameLayout.LayoutParams) cyprusContainer.getLayoutParams();
-                    restoreContainerLp.width = FrameLayout.LayoutParams.WRAP_CONTENT;
-                    restoreContainerLp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
-                    cyprusContainer.setLayoutParams(restoreContainerLp);
-
-                    // Restore sprite view to idle size
-                    FrameLayout.LayoutParams restoreLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
-                    restoreLp.width = dpToPx(120);
-                    restoreLp.height = dpToPx(200);
-                    spriteView.setLayoutParams(restoreLp);
-                    spriteView.setScaleType(ImageView.ScaleType.MATRIX);
 
                     // Scale back down to idle size
                     int restoreOffsetX = (params.width - dpToPx(140)) / 2;
