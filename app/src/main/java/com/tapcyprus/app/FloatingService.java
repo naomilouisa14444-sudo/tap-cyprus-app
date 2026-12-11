@@ -40,6 +40,7 @@ public class FloatingService extends Service {
     private ImageView cyprusImage;
     private ImageView spriteView;
     private FrameLayout wheelContainer;
+    private FrameLayout cyprusContainer;
     private View onlineDot;
 
     private boolean menuOpen = false;
@@ -135,6 +136,7 @@ public class FloatingService extends Service {
         cyprusImage = floatingView.findViewById(R.id.cyprus_image);
         spriteView = floatingView.findViewById(R.id.sprite_view);
         wheelContainer = floatingView.findViewById(R.id.wheel_container);
+        cyprusContainer = floatingView.findViewById(R.id.cyprus_container);
         onlineDot = floatingView.findViewById(R.id.online_dot);
 
         // Load standing image from assets
@@ -397,11 +399,18 @@ public class FloatingService extends Service {
             // Hide the green online dot during animation
             onlineDot.setVisibility(View.GONE);
 
+            // Resize the cyprus container to match the scaled-up size
+            FrameLayout.LayoutParams containerLp = (FrameLayout.LayoutParams) cyprusContainer.getLayoutParams();
+            containerLp.width = scaledW;
+            containerLp.height = scaledH;
+            cyprusContainer.setLayoutParams(containerLp);
+
             // Resize the sprite view to fill the scaled-up container
             FrameLayout.LayoutParams spriteLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
             spriteLp.width = scaledW;
             spriteLp.height = scaledH;
             spriteView.setLayoutParams(spriteLp);
+            spriteView.setScaleType(ImageView.ScaleType.FIT_CENTER);
 
             cyprusImage.setVisibility(View.INVISIBLE);
             spriteView.setVisibility(View.VISIBLE);
@@ -420,11 +429,18 @@ public class FloatingService extends Service {
                     // Restore the green online dot
                     onlineDot.setVisibility(View.VISIBLE);
 
+                    // Restore container to wrap_content
+                    FrameLayout.LayoutParams restoreContainerLp = (FrameLayout.LayoutParams) cyprusContainer.getLayoutParams();
+                    restoreContainerLp.width = FrameLayout.LayoutParams.WRAP_CONTENT;
+                    restoreContainerLp.height = FrameLayout.LayoutParams.WRAP_CONTENT;
+                    cyprusContainer.setLayoutParams(restoreContainerLp);
+
                     // Restore sprite view to idle size
                     FrameLayout.LayoutParams restoreLp = (FrameLayout.LayoutParams) spriteView.getLayoutParams();
                     restoreLp.width = dpToPx(120);
                     restoreLp.height = dpToPx(200);
                     spriteView.setLayoutParams(restoreLp);
+                    spriteView.setScaleType(ImageView.ScaleType.MATRIX);
 
                     // Scale back down to idle size
                     int restoreOffsetX = (params.width - dpToPx(140)) / 2;
