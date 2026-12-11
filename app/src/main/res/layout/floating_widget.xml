@@ -7,8 +7,8 @@
     <!-- The wheel menu buttons are added programmatically -->
     <FrameLayout
         android:id="@+id/wheel_container"
-        android:layout_width="300dp"
-        android:layout_height="300dp"
+        android:layout_width="420dp"
+        android:layout_height="420dp"
         android:layout_gravity="center"
         android:visibility="gone" />
 
