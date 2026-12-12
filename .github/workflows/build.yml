@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and AAB
 
 on:
   push:
@@ -56,28 +56,41 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build release APK
+      - name: Build release APK and AAB
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease
+        run: ./gradlew assembleRelease bundleRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: tap-cyprus-release
+          name: tap-cyprus-release-apk
           path: app/build/outputs/apk/release/app-release.apk
+
+      - name: Upload AAB artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tap-cyprus-release-aab
+          path: app/build/outputs/bundle/release/app-release.aab
 
       - name: Rename APK for release
         run: cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/tap-cyprus.apk
+
+      - name: Rename AAB for release
+        run: cp app/build/outputs/bundle/release/app-release.aab app/build/outputs/bundle/release/tap-cyprus.aab
 
       - name: Create or update release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Tap Cyprus - Latest Build
-          body: Download tap-cyprus.apk and install on your Android phone
-          files: app/build/outputs/apk/release/tap-cyprus.apk
+          body: |
+            Download tap-cyprus.apk to install on your Android phone.
+            Download tap-cyprus.aab for Google Play Console upload.
+          files: |
+            app/build/outputs/apk/release/tap-cyprus.apk
+            app/build/outputs/bundle/release/tap-cyprus.aab
           prerelease: false
           make_latest: true
