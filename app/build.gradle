@@ -4,13 +4,13 @@ plugins {
 
 android {
     namespace 'com.tapcyprus.app'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.tapcyprus.app"
         minSdk 26
-        targetSdk 34
-        versionCode 2
+        targetSdk 36
+        versionCode 3
         versionName "1.1"
     }
 
