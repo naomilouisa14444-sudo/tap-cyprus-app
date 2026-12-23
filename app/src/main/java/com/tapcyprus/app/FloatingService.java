@@ -89,12 +89,12 @@ public class FloatingService extends Service {
 
     private static final String[] CATEGORY_NAMES = {
         "Bend", "Kiss", "Walk", "Sit", "Point",
-        "Sweet Talk", "", "", "", "Sleep"
+        "Sweet Talk", "NYE Drop", "Surprise", "Boom", "Sleep"
     };
 
     private static final String[] CATEGORY_ICONS = {
         "✨", "💋", "🚶", "👠", "👉",
-        "💙", "🔒", "🔒", "🔒", "🛏️"
+        "💙", "🎆", "🎁", "💥", "🛏️"
     };
 
     private static final boolean[] CATEGORY_LOCKED = {
@@ -254,8 +254,7 @@ public class FloatingService extends Service {
             return;
         }
         if (CATEGORY_LOCKED[categoryIdx]) {
-            if (categoryIdx == 8) { openChat(); }
-            else { Toast.makeText(this, "Subscribe to unlock 🔓", Toast.LENGTH_SHORT).show(); }
+            Toast.makeText(this, "🎆 Something explosive is coming... Unlocks midnight, New Year’s Eve 🔥", Toast.LENGTH_LONG).show();
             return;
         }
         String[] clips = CATEGORY_CLIPS[categoryIdx];
