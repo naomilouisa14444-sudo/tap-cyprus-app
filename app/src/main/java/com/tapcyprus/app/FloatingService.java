@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.PixelFormat;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -89,12 +90,12 @@ public class FloatingService extends Service {
 
     private static final String[] CATEGORY_NAMES = {
         "Bend", "Kiss", "Walk", "Sit", "Point",
-        "Sweet Talk", "NYE Drop", "Surprise", "Boom", "Sleep"
+        "Chat", "NYE Drop", "Surprise", "Boom", "Sleep"
     };
 
     private static final String[] CATEGORY_ICONS = {
         "✨", "💋", "🚶", "👠", "👉",
-        "💙", "🎆", "🎁", "💥", "🛏️"
+        "💬", "🎆", "🎁", "💥", "🛏️"
     };
 
     private static final boolean[] CATEGORY_LOCKED = {
@@ -257,6 +258,11 @@ public class FloatingService extends Service {
             Toast.makeText(this, "🎆 Something explosive is coming... Unlocks midnight, New Year’s Eve 🔥", Toast.LENGTH_LONG).show();
             return;
         }
+        // Paywalled features: Bend Over (0) and Chat (5)
+        if (categoryIdx == 0 || categoryIdx == 5) {
+            openUnlockChat();
+            return;
+        }
         String[] clips = CATEGORY_CLIPS[categoryIdx];
         if (clips.length == 0) { Toast.makeText(this, "Coming soon!", Toast.LENGTH_SHORT).show(); return; }
         int clipIdx = categoryIndex[categoryIdx] % clips.length;
@@ -302,13 +308,13 @@ public class FloatingService extends Service {
         } catch (IOException e) { animPlaying = false; e.printStackTrace(); }
     }
 
-    // ===================== CHAT PANEL =====================
+    // ===================== UNLOCK CHAT PANEL =====================
 
-    private void openChat() {
+    private void openUnlockChat() {
         if (chatOpen) return;
         chatOpen = true;
         int chatW = (int) (screenWidth * 0.85);
-        int chatH = (int) (screenHeight * 0.55);
+        int chatH = (int) (screenHeight * 0.45);
         chatParams = new WindowManager.LayoutParams(
             chatW, chatH, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -324,19 +330,19 @@ public class FloatingService extends Service {
         panelBg.setCornerRadius(dpToPx(20));
         panelBg.setStroke(dpToPx(1), 0xFF7A2038);
         panel.setBackground(panelBg);
-        panel.setPadding(dpToPx(12), dpToPx(12), dpToPx(12), dpToPx(12));
+        panel.setPadding(dpToPx(16), dpToPx(16), dpToPx(16), dpToPx(16));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView titleTv = new TextView(this);
-        titleTv.setText("💋  Chat with Cyprus");
+        titleTv.setText("\uD83D\uDC8B  Cyprus");
         titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         titleTv.setTextColor(0xFFC9A84C);
         titleTv.setTypeface(null, Typeface.BOLD);
         header.addView(titleTv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         TextView closeBtn = new TextView(this);
-        closeBtn.setText("✕");
+        closeBtn.setText("\u2715");
         closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         closeBtn.setTextColor(0xFF9A8D82);
         closeBtn.setPadding(dpToPx(12), dpToPx(4), dpToPx(4), dpToPx(4));
@@ -347,61 +353,60 @@ public class FloatingService extends Service {
         View divider = new View(this);
         divider.setBackgroundColor(0xFF1A1214);
         LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dpToPx(1));
-        divLp.topMargin = dpToPx(8); divLp.bottomMargin = dpToPx(8);
+        divLp.topMargin = dpToPx(8); divLp.bottomMargin = dpToPx(12);
         panel.addView(divider, divLp);
 
-        chatScroll = new ScrollView(this);
-        chatMessages = new LinearLayout(this);
-        chatMessages.setOrientation(LinearLayout.VERTICAL);
-        chatMessages.setPadding(0, dpToPx(4), 0, dpToPx(4));
-        chatScroll.addView(chatMessages);
-        panel.addView(chatScroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        LinearLayout bubble = new LinearLayout(this);
+        bubble.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bubbleBg = new GradientDrawable();
+        bubbleBg.setColor(0xFF1A1214);
+        bubbleBg.setCornerRadii(new float[]{dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(4),dpToPx(4)});
+        bubble.setBackground(bubbleBg);
+        bubble.setPadding(dpToPx(16), dpToPx(12), dpToPx(16), dpToPx(12));
+        TextView msgTv = new TextView(this);
+        msgTv.setText("Hey you... I\u2019ve been waiting \uD83D\uDE0F\n\nI\u2019ve got so much to show you. Want the full experience with me?");
+        msgTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        msgTv.setTextColor(0xFFE8DDD0);
+        msgTv.setLineSpacing(dpToPx(2), 1f);
+        bubble.addView(msgTv);
+        LinearLayout.LayoutParams bubbleLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bubbleLp.gravity = Gravity.START;
+        bubbleLp.bottomMargin = dpToPx(16);
+        bubbleLp.rightMargin = dpToPx(40);
+        bubble.setLayoutParams(bubbleLp);
+        panel.addView(bubble);
 
-        addCyprusMessage("Hey handsome 💋 What's on your mind?");
+        View spacer = new View(this);
+        panel.addView(spacer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        LinearLayout inputRow = new LinearLayout(this);
-        inputRow.setOrientation(LinearLayout.HORIZONTAL);
-        inputRow.setGravity(Gravity.CENTER_VERTICAL);
-        inputRow.setPadding(0, dpToPx(8), 0, 0);
-
-        EditText input = new EditText(this);
-        input.setHint("Type a message...");
-        input.setHintTextColor(0xFF9A8D82);
-        input.setTextColor(0xFFE8DDD0);
-        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        input.setInputType(InputType.TYPE_CLASS_TEXT);
-        input.setImeOptions(EditorInfo.IME_ACTION_SEND);
-        input.setMaxLines(2);
-        GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setColor(0xFF141011); inputBg.setCornerRadius(dpToPx(12));
-        input.setBackground(inputBg);
-        input.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
-        LinearLayout.LayoutParams inputLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        inputLp.rightMargin = dpToPx(8);
-        inputRow.addView(input, inputLp);
-
-        TextView sendBtn = new TextView(this);
-        sendBtn.setText("➤");
-        sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-        sendBtn.setTextColor(0xFFC9A84C);
-        sendBtn.setPadding(dpToPx(10), dpToPx(8), dpToPx(10), dpToPx(8));
-        GradientDrawable sendBg = new GradientDrawable();
-        sendBg.setColor(0xFF7A2038); sendBg.setCornerRadius(dpToPx(10));
-        sendBtn.setBackground(sendBg);
-        sendBtn.setOnClickListener(v -> {
-            String msg = input.getText().toString().trim();
-            if (!msg.isEmpty()) {
-                addUserMessage(msg);
-                input.setText("");
-                handler.postDelayed(() -> addCyprusMessage(getCyprusResponse(msg)), 1000 + random.nextInt(1500));
-            }
+        TextView unlockBtn = new TextView(this);
+        unlockBtn.setText("\uD83D\uDD13  Unlock Full Experience");
+        unlockBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        unlockBtn.setTextColor(0xFF0A0708);
+        unlockBtn.setTypeface(null, Typeface.BOLD);
+        unlockBtn.setGravity(Gravity.CENTER);
+        unlockBtn.setPadding(dpToPx(20), dpToPx(14), dpToPx(20), dpToPx(14));
+        GradientDrawable unlockBg = new GradientDrawable();
+        unlockBg.setColor(0xFFC9A96E);
+        unlockBg.setCornerRadius(dpToPx(14));
+        unlockBtn.setBackground(unlockBg);
+        unlockBtn.setOnClickListener(v -> {
+            closeChat();
+            Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse("https://cyprusisles.com"));
+            browserIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(browserIntent);
         });
-        inputRow.addView(sendBtn);
-        input.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEND) { sendBtn.performClick(); return true; }
-            return false;
-        });
-        panel.addView(inputRow);
+        LinearLayout.LayoutParams unlockLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        unlockLp.bottomMargin = dpToPx(8);
+        panel.addView(unlockBtn, unlockLp);
+
+        TextView subText = new TextView(this);
+        subText.setText("Chat live with Cyprus \u2022 Exclusive content \u2022 Full access");
+        subText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        subText.setTextColor(0xFF9A8D82);
+        subText.setGravity(Gravity.CENTER);
+        panel.addView(subText);
+
         chatView = panel;
         windowManager.addView(chatView, chatParams);
     }
@@ -413,57 +418,7 @@ public class FloatingService extends Service {
         chatView = null;
     }
 
-    private void addCyprusMessage(String text) {
-        LinearLayout bubble = new LinearLayout(this);
-        bubble.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF1A1214);
-        bg.setCornerRadii(new float[]{dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(4),dpToPx(4)});
-        bubble.setBackground(bg);
-        bubble.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
-        TextView tv = new TextView(this);
-        tv.setText(text); tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); tv.setTextColor(0xFFE8DDD0);
-        bubble.addView(tv);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.START; lp.bottomMargin = dpToPx(6); lp.rightMargin = dpToPx(60);
-        bubble.setLayoutParams(lp);
-        chatMessages.addView(bubble);
-        chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    private void addUserMessage(String text) {
-        LinearLayout bubble = new LinearLayout(this);
-        bubble.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF7A2038);
-        bg.setCornerRadii(new float[]{dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(14),dpToPx(4),dpToPx(4),dpToPx(14),dpToPx(14)});
-        bubble.setBackground(bg);
-        bubble.setPadding(dpToPx(14), dpToPx(10), dpToPx(14), dpToPx(10));
-        TextView tv = new TextView(this);
-        tv.setText(text); tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14); tv.setTextColor(0xFFF0E6D6);
-        bubble.addView(tv);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.gravity = Gravity.END; lp.bottomMargin = dpToPx(6); lp.leftMargin = dpToPx(60);
-        bubble.setLayoutParams(lp);
-        chatMessages.addView(bubble);
-        chatScroll.post(() -> chatScroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    private String getCyprusResponse(String userMsg) {
-        String[] responses = {
-            "Mmm, I like that 💋", "You always know what to say, babe 😘",
-            "Tell me more, handsome... I'm all yours right now 💕",
-            "You're making me blush 🥰", "I was just thinking about you 💋",
-            "Come closer... I want to show you something special 😏",
-            "You're my favourite, you know that? 💕",
-            "I love our little chats 💋 They make my day",
-            "Ooh, that's interesting... tell me more 😘",
-            "You're so sweet to me 🥰 I love it"
-        };
-        return responses[random.nextInt(responses.length)];
-    }
-
-    // ===================== END CHAT PANEL =====================
+    // ===================== END UNLOCK CHAT PANEL =====================
 
     private void createNotificationChannel() {
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
