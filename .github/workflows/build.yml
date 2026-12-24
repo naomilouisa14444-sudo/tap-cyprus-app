@@ -31,21 +31,11 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Download sprite assets
+      - name: Verify assets exist
         run: |
-          mkdir -p app/src/main/assets
-          cd app/src/main/assets
-          curl -sS -o cyprus-widget.png "https://tapcyprus.com/app/cyprus-widget.png"
-          curl -sS -o bend-over-sprite.webp "https://tapcyprus.com/app/bend-over-sprite.webp"
-          curl -sS -o bend-over-side-sprite.webp "https://tapcyprus.com/app/bend-over-side-sprite.webp"
-          curl -sS -o blow-kiss-sprite.webp "https://tapcyprus.com/app/blow-kiss-sprite.webp"
-          curl -sS -o walking-sprite.webp "https://tapcyprus.com/app/walking-sprite.webp"
-          curl -sS -o walking-2-sprite.webp "https://tapcyprus.com/app/walking-2-sprite.webp"
-          curl -sS -o sit-shoe-on-sprite.webp "https://tapcyprus.com/app/sit-shoe-on-sprite.webp"
-          curl -sS -o sit-shoe-2-sprite.webp "https://tapcyprus.com/app/sit-shoe-2-sprite.webp"
-          curl -sS -o pointing-sprite.webp "https://tapcyprus.com/app/pointing-sprite.webp"
-          echo "Downloaded assets:"
-          ls -la
+          echo "Checking assets directory:"
+          ls -la app/src/main/assets/
+          echo "Asset count: $(ls app/src/main/assets/ | wc -l)"
 
       - name: Decode release keystore
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > release-keystore.jks
@@ -88,7 +78,7 @@ jobs:
           name: Tap Cyprus - Latest Build
           body: |
             Download tap-cyprus.apk to install on your Android phone.
-            Download tap-cyprus.aab for Google Play Console upload.
+            Download tap-cypress.aab for Google Play Console upload.
           files: |
             app/build/outputs/apk/release/tap-cyprus.apk
             app/build/outputs/bundle/release/tap-cyprus.aab
