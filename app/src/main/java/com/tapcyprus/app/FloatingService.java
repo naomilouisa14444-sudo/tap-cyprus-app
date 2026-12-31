@@ -304,7 +304,7 @@ public class FloatingService extends Service {
         int balance = ToyControlGame.getBalance(this);
         if (balance < 4) { showTokenPurchasePanel(); return; }
         animPlaying = true;
-        int scaledH = dpToPx(400);
+        int scaledH = (int) (screenHeight * 0.8);
         int scaledW = (int) (scaledH * ((float) FRAME_W / FRAME_H));
         int offsetX = (scaledW - dpToPx(140)) / 2;
         int offsetY = (scaledH - dpToPx(220)) / 2;
