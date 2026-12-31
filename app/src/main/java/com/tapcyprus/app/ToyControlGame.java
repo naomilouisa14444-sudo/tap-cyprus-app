@@ -36,9 +36,8 @@ public class ToyControlGame {
         "slow-sprite.webp", "medium-sprite.webp", "orgasm-sprite.webp", "finale-sprite.webp"
     };
 
-    private static final int[] PHASE_FRAME_COUNTS = {30, 28, 30, 30};
-    private static final int COLS = 6;
-    private static final int ROWS = 5;
+    private static final int[] PHASE_FRAME_COUNTS = {175, 80, 300, 110};
+    private static final int COLS = 10;
     private static final int FRAME_W = 225;
     private static final int FRAME_H = 400;
 
@@ -126,11 +125,12 @@ public class ToyControlGame {
             InputStream is = context.getAssets().open(PHASE_SPRITES[phase]);
             Bitmap sheet = BitmapFactory.decodeStream(is);
             is.close();
-            int displayH = dpToPx(400);
+            int displayH = (int) (screenHeight * 0.8);
             int displayW = (int) (displayH * ((float) FRAME_W / FRAME_H));
             int fps = sliderToFps(sliderValue);
             spriteView.setVisibility(View.VISIBLE);
-            spriteAnimator.playLooping(sheet, PHASE_FRAME_COUNTS[phase], COLS, ROWS,
+            int rows = (PHASE_FRAME_COUNTS[phase] + COLS - 1) / COLS;
+            spriteAnimator.playLooping(sheet, PHASE_FRAME_COUNTS[phase], COLS, rows,
                 FRAME_W, FRAME_H, displayW, displayH, fps);
         } catch (IOException e) { e.printStackTrace(); }
     }
