@@ -10,6 +10,16 @@ import com.android.billingclient.api.*;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Handles Google Play Billing for token purchases.
+ * Token packages are defined as in-app products in the Play Console.
+ *
+ * Product IDs:
+ *   tokens_100  - 100 tokens
+ *   tokens_500  - 500 tokens
+ *   tokens_1000 - 1000 tokens
+ *   tokens_2000 - 2000 tokens
+ */
 public class TokenStore implements PurchasesUpdatedListener {
 
     private static final String TAG = "TokenStore";
@@ -43,7 +53,6 @@ public class TokenStore implements PurchasesUpdatedListener {
 
     private void setupBillingClient() {
         billingClient = BillingClient.newBuilder(context)
-            .setIsAlternativeBillingOnly(false)
             .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
             .setListener(this)
             .build();
@@ -87,6 +96,11 @@ public class TokenStore implements PurchasesUpdatedListener {
         });
     }
 
+    /**
+     * Launch the purchase flow for a token package.
+     * @param activity The activity to launch from
+     * @param productId One of PRODUCT_100, PRODUCT_500, PRODUCT_1000, PRODUCT_2000
+     */
     public void purchase(Activity activity, String productId) {
         ProductDetails details = null;
         for (ProductDetails pd : productDetailsList) {
@@ -101,12 +115,13 @@ public class TokenStore implements PurchasesUpdatedListener {
             return;
         }
 
+        List<BillingFlowParams.ProductDetailsParams> paramsList = new ArrayList<>();
+        paramsList.add(BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+            .build());
+
         BillingFlowParams flowParams = BillingFlowParams.newBuilder()
-            .setProductDetailsParamsList(List.of(
-                BillingFlowParams.ProductDetailsParams.newBuilder()
-                    .setProductDetails(details)
-                    .build()
-            ))
+            .setProductDetailsParamsList(paramsList)
             .build();
 
         billingClient.launchBillingFlow(activity, flowParams);
@@ -128,6 +143,7 @@ public class TokenStore implements PurchasesUpdatedListener {
     private void handlePurchase(Purchase purchase) {
         if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) return;
 
+        // Acknowledge the purchase
         if (!purchase.isAcknowledged()) {
             AcknowledgePurchaseParams ackParams = AcknowledgePurchaseParams.newBuilder()
                 .setPurchaseToken(purchase.getPurchaseToken())
@@ -141,6 +157,7 @@ public class TokenStore implements PurchasesUpdatedListener {
             grantTokens(purchase);
         }
 
+        // Consume the purchase so it can be bought again
         ConsumeParams consumeParams = ConsumeParams.newBuilder()
             .setPurchaseToken(purchase.getPurchaseToken())
             .build();
