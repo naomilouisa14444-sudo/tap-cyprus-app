@@ -59,33 +59,28 @@ public class FloatingService extends Service {
     private SpriteAnimator spriteAnimator;
     private Handler handler;
 
-    // Chat panel
     private View chatView;
     private WindowManager.LayoutParams chatParams;
     private LinearLayout chatMessages;
     private ScrollView chatScroll;
     private Random random = new Random();
 
-    // Drag tracking
+    private ToyControlGame toyControlGame;
+    private TokenPurchasePanel tokenPurchasePanel;
+
     private int initialX, initialY;
     private float initialTouchX, initialTouchY;
     private boolean moved = false;
 
-    // Screen size
     private int screenWidth, screenHeight;
 
-    // Categories with their clip sets
     private static final String[][] CATEGORY_CLIPS = {
-        {"bend-over-sprite.webp", "bend-over-side-sprite.webp"},  // Bend
-        {"blow-kiss-sprite.webp"},                                  // Kiss
-        {"walking-sprite.webp", "walking-2-sprite.webp"},          // Walk
-        {"sit-shoe-on-sprite.webp", "sit-shoe-2-sprite.webp"},    // Sit
-        {"pointing-sprite.webp"},                                   // Point
-        {},  // Sweet Talk (no clips yet)
-        {},  // Spicy (locked)
-        {},  // Pillow Talk (locked)
-        {},  // Chat (locked)
-        {},  // Sleep (dismiss)
+        {"bend-over-sprite.webp", "bend-over-side-sprite.webp"},
+        {"blow-kiss-sprite.webp"},
+        {"walking-sprite.webp", "walking-2-sprite.webp"},
+        {"sit-shoe-on-sprite.webp", "sit-shoe-2-sprite.webp"},
+        {"pointing-sprite.webp"},
+        {}, {}, {}, {}, {},
     };
 
     private static final String[] CATEGORY_NAMES = {
@@ -94,13 +89,13 @@ public class FloatingService extends Service {
     };
 
     private static final String[] CATEGORY_ICONS = {
-        "✨", "💋", "🚶", "👠", "👉",
-        "💬", "🎆", "🎁", "💥", "🛏️"
+        "\u2728", "\uD83D\uDC8B", "\uD83D\uDEB6", "\uD83D\uDC60", "\uD83D\uDC49",
+        "\uD83D\uDCAC", "\uD83C\uDF86", "\uD83C\uDF81", "\uD83D\uDCA5", "\uD83D\uDECF\uFE0F"
     };
 
     private static final boolean[] CATEGORY_LOCKED = {
         false, false, false, false, false,
-        false, true, true, true, false
+        false, false, true, true, false
     };
 
     private static final int[] FRAME_COUNTS = {31, 31, 26, 26, 26, 31, 27, 26};
@@ -131,8 +126,7 @@ public class FloatingService extends Service {
         params = new WindowManager.LayoutParams(
             dpToPx(140), dpToPx(220), layoutType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        );
+            PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.TOP | Gravity.START;
         params.x = screenWidth - dpToPx(160);
         params.y = screenHeight - dpToPx(300);
@@ -206,7 +200,7 @@ public class FloatingService extends Service {
             btn.addView(tv, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             if (CATEGORY_LOCKED[i]) {
                 TextView lock = new TextView(this);
-                lock.setText("🔒"); lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
+                lock.setText("\uD83D\uDD12"); lock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8);
                 lock.setGravity(Gravity.CENTER);
                 FrameLayout.LayoutParams lockLp = new FrameLayout.LayoutParams(dpToPx(18), dpToPx(18));
                 lockLp.gravity = Gravity.TOP | Gravity.END;
@@ -250,19 +244,16 @@ public class FloatingService extends Service {
     private void onWheelButtonClick(int categoryIdx) {
         closeMenu();
         if (categoryIdx == 9) {
-            Toast.makeText(this, "Good night, handsome 💋", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Good night, handsome \uD83D\uDC8B", Toast.LENGTH_SHORT).show();
             handler.postDelayed(() -> stopSelf(), 500);
             return;
         }
         if (CATEGORY_LOCKED[categoryIdx]) {
-            Toast.makeText(this, "🎆 Something explosive is coming... Unlocks midnight, New Year’s Eve 🔥", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "\uD83D\uDD12 Coming soon...", Toast.LENGTH_LONG).show();
             return;
         }
-        // Paywalled features: Bend Over (0) and Chat (5)
-        if (categoryIdx == 0 || categoryIdx == 5) {
-            openUnlockChat();
-            return;
-        }
+        if (categoryIdx == 6) { launchToyControlGame(); return; }
+        if (categoryIdx == 0 || categoryIdx == 5) { openUnlockChat(); return; }
         String[] clips = CATEGORY_CLIPS[categoryIdx];
         if (clips.length == 0) { Toast.makeText(this, "Coming soon!", Toast.LENGTH_SHORT).show(); return; }
         int clipIdx = categoryIndex[categoryIdx] % clips.length;
@@ -308,18 +299,64 @@ public class FloatingService extends Service {
         } catch (IOException e) { animPlaying = false; e.printStackTrace(); }
     }
 
-    // ===================== UNLOCK CHAT PANEL =====================
+    private void launchToyControlGame() {
+        if (toyControlGame != null && toyControlGame.isActive()) return;
+        int balance = ToyControlGame.getBalance(this);
+        if (balance < 4) { showTokenPurchasePanel(); return; }
+        animPlaying = true;
+        int scaledH = dpToPx(400);
+        int scaledW = (int) (scaledH * ((float) FRAME_W / FRAME_H));
+        int offsetX = (scaledW - dpToPx(140)) / 2;
+        int offsetY = (scaledH - dpToPx(220)) / 2;
+        params.width = scaledW; params.height = scaledH;
+        params.x = params.x - offsetX; params.y = params.y - offsetY;
+        try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
+        onlineDot.setVisibility(View.GONE);
+        cyprusImage.setVisibility(View.GONE);
+        spriteView.setVisibility(View.VISIBLE);
+        toyControlGame = new ToyControlGame(this, windowManager, handler,
+            spriteAnimator, spriteView, screenWidth, screenHeight, () -> {
+                animPlaying = false;
+                spriteView.setVisibility(View.GONE);
+                cyprusImage.setVisibility(View.VISIBLE);
+                onlineDot.setVisibility(View.VISIBLE);
+                int rx = (params.width - dpToPx(140)) / 2;
+                int ry = (params.height - dpToPx(220)) / 2;
+                params.width = dpToPx(140); params.height = dpToPx(220);
+                params.x = params.x + rx; params.y = params.y + ry;
+                try { windowManager.updateViewLayout(floatingView, params); } catch (Exception ignored) {}
+                toyControlGame = null;
+            });
+        toyControlGame.start();
+    }
+
+    private void showTokenPurchasePanel() {
+        if (tokenPurchasePanel != null && tokenPurchasePanel.isOpen()) return;
+        tokenPurchasePanel = new TokenPurchasePanel(this, windowManager, screenWidth, screenHeight);
+        int balance = ToyControlGame.getBalance(this);
+        tokenPurchasePanel.show(balance, new TokenPurchasePanel.OnPackageSelected() {
+            @Override
+            public void onPackageSelected(String productId) {
+                Toast.makeText(FloatingService.this, "\uD83E\uDE99 Opening store...", Toast.LENGTH_SHORT).show();
+                Intent intent = new Intent(FloatingService.this, MainActivity.class);
+                intent.putExtra("purchase_product", productId);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            }
+            @Override
+            public void onDismissed() { tokenPurchasePanel = null; }
+        });
+    }
 
     private void openUnlockChat() {
         if (chatOpen) return;
         chatOpen = true;
         int chatW = (int) (screenWidth * 0.85);
         int chatH = (int) (screenHeight * 0.45);
-        chatParams = new WindowManager.LayoutParams(
-            chatW, chatH, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        chatParams = new WindowManager.LayoutParams(chatW, chatH,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        );
+            PixelFormat.TRANSLUCENT);
         chatParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         chatParams.y = dpToPx(60);
 
@@ -376,8 +413,7 @@ public class FloatingService extends Service {
         bubble.setLayoutParams(bubbleLp);
         panel.addView(bubble);
 
-        View spacer = new View(this);
-        panel.addView(spacer, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        panel.addView(new View(this), new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         TextView unlockBtn = new TextView(this);
         unlockBtn.setText("\uD83D\uDD13  Unlock Full Experience");
@@ -418,8 +454,6 @@ public class FloatingService extends Service {
         chatView = null;
     }
 
-    // ===================== END UNLOCK CHAT PANEL =====================
-
     private void createNotificationChannel() {
         NotificationChannel channel = new NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel_name), NotificationManager.IMPORTANCE_LOW);
         channel.setShowBadge(false);
@@ -441,6 +475,8 @@ public class FloatingService extends Service {
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (toyControlGame != null) { toyControlGame.stop(); toyControlGame = null; }
+        if (tokenPurchasePanel != null) { tokenPurchasePanel.close(); tokenPurchasePanel = null; }
         if (chatView != null) { try { windowManager.removeView(chatView); } catch (Exception ignored) {} }
         if (floatingView != null) { try { windowManager.removeView(floatingView); } catch (Exception ignored) {} }
         if (spriteAnimator != null) { spriteAnimator.stop(); }
