@@ -312,7 +312,7 @@ public class ToyControlGame {
 
     private int getTokenBalance() {
         SharedPreferences prefs = context.getSharedPreferences("tap_cyprus_tokens", Context.MODE_PRIVATE);
-        return prefs.getInt("token_balance", 500);
+        return prefs.getInt("token_balance", 0);
     }
 
     private void saveTokenBalance(int balance) {
@@ -322,13 +322,13 @@ public class ToyControlGame {
 
     public static void addTokens(Context context, int amount) {
         SharedPreferences prefs = context.getSharedPreferences("tap_cyprus_tokens", Context.MODE_PRIVATE);
-        int current = prefs.getInt("token_balance", 500);
+        int current = prefs.getInt("token_balance", 0);
         prefs.edit().putInt("token_balance", current + amount).apply();
     }
 
     public static int getBalance(Context context) {
         SharedPreferences prefs = context.getSharedPreferences("tap_cyprus_tokens", Context.MODE_PRIVATE);
-        return prefs.getInt("token_balance", 500);
+        return prefs.getInt("token_balance", 0);
     }
 
     private int dpToPx(int dp) {
