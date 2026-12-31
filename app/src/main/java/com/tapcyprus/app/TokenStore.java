@@ -90,7 +90,7 @@ public class TokenStore implements PurchasesUpdatedListener {
 
         billingClient.queryProductDetailsAsync(params, (billingResult, result) -> {
             if (billingResult.getResponseCode() == BillingClient.BillingResponseCode.OK && result != null) {
-                productDetailsList = result.productDetailsList();
+                productDetailsList = result.getProductDetailsList();
                 Log.d(TAG, "Found " + productDetailsList.size() + " products");
             }
         });
